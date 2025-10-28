@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🧺 Green Basket Toss — Sustainability Game</title>
+  <style>
+    :root {
+      --bg: #0f172a;          /* slate-900 */
+      --card: #111827;        /* gray-900 */
+      --muted: #94a3b8;       /* slate-400 */
+      --text: #e5e7eb;        /* gray-200 */
+      --accent: #22c55e;      /* green-500 */
+      --accent-2: #06b6d4;    /* cyan-500 */
+      --danger: #ef4444;      /* red-500 */
+      --warn: #f59e0b;        /* amber-500 */
+      --bin-1: #22c55e;
+      --bin-2: #3b82f6;
+      --bin-3: #f59e0b;
+      --bin-4: #a855f7;
+      --bin-5: #ef4444;
+      --bin-6: #14b8a6;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 10% 10%, #111827 0%, #0b1220 50%, #070b14 100%);
+      color: var(--text);
+      display: grid; place-items: center; padding: 16px;
+    }
+    .app { width: min(1100px, 100%); }
+
+    header { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    header h1 { font-size: clamp(20px, 3vw, 28px); margin: 0; letter-spacing: 0.3px; }
+    header .meta { display: flex; gap: 12px; align-items: center; }
+    .pill { background: #0b1220; border: 1px solid #1f2937; color: var(--muted); padding: 6px 10px; border-radius: 999px; font-size: 12px; }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* ===== Lobby ===== */
+    .lobby { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 16px; }
+    @media (max-width: 900px) { .lobby { grid-template-columns: 1fr; } }
+
+    .lobby form { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+    .lobby input[type="text"] {
+      width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #233047; background: #0a1324; color: var(--text);
+    }
+    .btn { cursor: pointer; border: none; border-radius: 10px; padding: 12px 14px; font-weight: 600; }
+    .btn.primary { background: linear-gradient(135deg, var(--accent) 0%, #16a34a 100%); color: #041007; }
+    .btn.secondary { background: #0a1324; color: var(--text); border: 1px solid #233047; }
+    .btn.ghost { background: transparent; color: var(--muted); }
+
+    .players { display: grid; gap: 8px; margin-top: 8px; max-height: 220px; overflow: auto; }
+    .players .p { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 10px; background: #0a1324; border: 1px solid #233047; }
+    .players .p .tag { font-size: 12px; color: var(--muted); }
+
+    .how { line-height: 1.6; color: var(--muted); }
+    .how ul { margin-top: 6px; }
+
+    /* ===== Game ===== */
+    .hud { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; margin-bottom: 12px; }
+    .hud .timer { font-weight: 800; letter-spacing: 0.5px; }
+    .hud .score { font-weight: 700; }
+
+    .arena { display: grid; grid-template-rows: 1fr auto; gap: 16px; min-height: 58vh; }
+
+    .item-area { display: grid; place-items: center; }
+    .item-card {
+      width: min(640px, 94%); min-height: 130px; display: grid; gap: 6px; place-items: center;
+      padding: 18px; border-radius: 16px; background: linear-gradient(145deg, #0b172b, #091226);
+      border: 1px dashed #2a3a57; text-align: center;
+    }
+    .item-card.dragging { opacity: 0.7; transform: scale(0.98); }
+    .item-title { font-size: clamp(18px, 3vw, 26px); margin: 0; }
+    .item-sub { font-size: 12px; color: var(--muted); }
+    .controls { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
+
+    .bins { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+    @media (max-width: 900px) { .bins { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 520px) { .bins { grid-template-columns: repeat(2, 1fr); } }
+
+    .bin { border-radius: 14px; padding: 12px; text-align: center; color: #02120a; font-weight: 800; text-shadow: 0 1px 1px rgba(255,255,255,0.25);
+      user-select: none; min-height: 88px; display: grid; place-items: center; border: 2px dashed rgba(255,255,255,0.2);
+      transition: transform 0.1s ease, box-shadow 0.2s ease; }
+    .bin.accept { transform: scale(1.03); box-shadow: 0 8px 22px rgba(0,0,0,0.35); }
+
+    .bin[data-cat="Energy Saving"] { background: linear-gradient(180deg, var(--bin-1), #17853c); }
+    .bin[data-cat="Water Conservation"] { background: linear-gradient(180deg, var(--bin-2), #1e5bb8); }
+    .bin[data-cat="Waste Reduction"] { background: linear-gradient(180deg, var(--bin-3), #b35d05); }
+    .bin[data-cat="Recycling"] { background: linear-gradient(180deg, var(--bin-4), #6a33c5); }
+    .bin[data-cat="Sustainable Transport"] { background: linear-gradient(180deg, var(--bin-5), #a01a1a); }
+    .bin[data-cat="Green Habits"] { background: linear-gradient(180deg, var(--bin-6), #0f8072); }
+
+    .flash { min-height: 24px; text-align: center; font-weight: 700; }
+    .flash.ok { color: var(--accent); }
+    .flash.no { color: var(--danger); }
+
+    /* ===== Leaderboard ===== */
+    .board { display: grid; gap: 10px; }
+    .row { display: grid; grid-template-columns: 40px 1fr 100px; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #0a1324; border: 1px solid #233047; }
+    .row.me { border-color: var(--accent); }
+    .rank { font-weight: 800; color: var(--muted); }
+    .s { text-align: right; font-weight: 800; }
+    .small { font-size: 12px; color: var(--muted); }
+
+    footer { text-align: center; margin-top: 14px; color: var(--muted); font-size: 12px; }
+    a.link { color: var(--accent-2); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>🧺 Green Basket Toss</h1>
+      <div class="meta">
+        <span class="pill">60-sec rounds</span>
+        <span class="pill">60 unique items</span>
+        <button class="btn ghost" id="btn-reset">Reset</button>
+      </div>
+    </header>
+
+    <!-- ===== LOBBY ===== -->
+    <section id="screen-lobby" class="screen active card lobby">
+      <div>
+        <h2 style="margin-top:0">Lobby</h2>
+        <form id="form-add">
+          <input id="player-name" type="text" placeholder="Enter player name" maxlength="24" />
+          <button class="btn secondary" type="submit">Add Player</button>
+        </form>
+        <div class="players" id="players"></div>
+        <div style="display:flex; gap:10px; margin-top: 12px;">
+          <button class="btn primary" id="btn-start" title="Start game">Start Game ▶</button>
+          <button class="btn secondary" id="btn-solo">Quick Solo</button>
+        </div>
+      </div>
+      <div class="how card">
+        <h3 style="margin-top:0">How to play</h3>
+        <ul>
+          <li>Drag the <strong>item card</strong> into the correct sustainability bin.</li>
+          <li>Each <strong>correct toss = +1</strong> point. No negative points.</li>
+          <li>You have <strong>60 seconds</strong> per player. Then it’s the next player’s turn.</li>
+          <li>Use keyboard shortcuts <strong>1–6</strong> to toss quickly.</li>
+          <li>At the end, see the <strong>leaderboard</strong> and export results.</li>
+        </ul>
+        <p class="small">Facilitation tip: Project this on a screen and run a pass‑and‑play round for engaging team learning.</p>
+      </div>
+    </section>
+
+    <!-- ===== GAME ===== -->
+    <section id="screen-game" class="screen card">
+      <div class="hud">
+        <div class="pill" id="hud-player">Player: –</div>
+        <div class="pill timer" id="hud-timer">⏳ 60s</div>
+        <div class="pill score" id="hud-score">Score: 0</div>
+      </div>
+
+      <div class="arena">
+        <div class="item-area">
+          <div id="item-card" class="item-card" draggable="true" aria-grabbed="false">
+            <div class="item-title" id="item-title">–</div>
+            <div class="item-sub" id="item-sub">Drag onto a matching bin below</div>
+            <div class="controls">
+              <button class="btn secondary" id="btn-skip" title="Skip item (no penalty)">Skip ↷</button>
+              <button class="btn secondary" id="btn-hint" title="Show category hint">Hint 💡</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="bins" id="bins"></div>
+          <div class="flash" id="flash"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== LEADERBOARD ===== -->
+    <section id="screen-leader" class="screen card">
+      <h2 style="margin-top:0">🏆 Leaderboard</h2>
+      <div class="board" id="board"></div>
+      <div style="display:flex; gap:10px; margin-top: 12px; flex-wrap: wrap;">
+        <button class="btn primary" id="btn-again">Play Again</button>
+        <button class="btn secondary" id="btn-export">Export CSV</button>
+        <button class="btn secondary" id="btn-back-lobby">Back to Lobby</button>
+      </div>
+      <footer>Made with 💚 for sustainability learning.</footer>
+    </section>
+  </div>
+
+  <script>
+    // ===== DATA =====
+    const CATEGORIES = [
+      'Energy Saving',
+      'Water Conservation',
+      'Waste Reduction',
+      'Recycling',
+      'Sustainable Transport',
+      'Green Habits'
+    ];
+
+    // 60 unique items mapped to categories (10 per category)
+    const ITEMS = [
+      // Energy Saving (10)
+      { id: 1,  name: 'Switch to LED bulbs', cat: 'Energy Saving' },
+      { id: 2,  name: 'Unplug idle chargers', cat: 'Energy Saving' },
+      { id: 3,  name: 'Set AC to 24°C', cat: 'Energy Saving' },
+      { id: 4,  name: 'Use natural daylight', cat: 'Energy Saving' },
+      { id: 5,  name: 'Enable sleep mode on PC', cat: 'Energy Saving' },
+      { id: 6,  name: 'Air-dry clothes', cat: 'Energy Saving' },
+      { id: 7,  name: 'Induction cooktop efficiency', cat: 'Energy Saving' },
+      { id: 8,  name: 'Seal window drafts', cat: 'Energy Saving' },
+      { id: 9,  name: 'Smart power strip use', cat: 'Energy Saving' },
+      { id:10,  name: 'Ceiling fan instead of AC', cat: 'Energy Saving' },
+
+      // Water Conservation (10)
+      { id:11,  name: 'Short 5‑minute showers', cat: 'Water Conservation' },
+      { id:12,  name: 'Turn off tap while brushing', cat: 'Water Conservation' },
+      { id:13,  name: 'Fix leaky faucet', cat: 'Water Conservation' },
+      { id:14,  name: 'Use dual-flush toilet', cat: 'Water Conservation' },
+      { id:15,  name: 'Collect rainwater for plants', cat: 'Water Conservation' },
+      { id:16,  name: 'Full loads for laundry', cat: 'Water Conservation' },
+      { id:17,  name: 'Mulch garden to retain moisture', cat: 'Water Conservation' },
+      { id:18,  name: 'Low‑flow shower head', cat: 'Water Conservation' },
+      { id:19,  name: 'Water plants in early morning', cat: 'Water Conservation' },
+      { id:20,  name: 'Use broom, not hose, to clean', cat: 'Water Conservation' },
+
+      // Waste Reduction (10)
+      { id:21,  name: 'Buy in bulk to reduce packaging', cat: 'Waste Reduction' },
+      { id:22,  name: 'Use refillable containers', cat: 'Waste Reduction' },
+      { id:23,  name: 'Say no to single-use cutlery', cat: 'Waste Reduction' },
+      { id:24,  name: 'Plan meals to avoid food waste', cat: 'Waste Reduction' },
+      { id:25,  name: 'Donate or upcycle old clothes', cat: 'Waste Reduction' },
+      { id:26,  name: 'Print double‑sided only when needed', cat: 'Waste Reduction' },
+      { id:27,  name: 'Use cloth towels over paper', cat: 'Waste Reduction' },
+      { id:28,  name: 'Borrow or rent tools', cat: 'Waste Reduction' },
+      { id:29,  name: 'Carry a reusable coffee cup', cat: 'Waste Reduction' },
+      { id:30,  name: 'Choose minimal‑packaging products', cat: 'Waste Reduction' },
+
+      // Recycling (10)
+      { id:31,  name: 'Segregate wet and dry waste', cat: 'Recycling' },
+      { id:32,  name: 'Rinse cans before recycling', cat: 'Recycling' },
+      { id:33,  name: 'Recycle paper & cardboard', cat: 'Recycling' },
+      { id:34,  name: 'E‑waste drop‑off at collection center', cat: 'Recycling' },
+      { id:35,  name: 'Compost kitchen scraps', cat: 'Recycling' },
+      { id:36,  name: 'Return glass bottles', cat: 'Recycling' },
+      { id:37,  name: 'Recycle batteries safely', cat: 'Recycling' },
+      { id:38,  name: 'Repurpose jars as storage', cat: 'Recycling' },
+      { id:39,  name: 'Use community recycling bins', cat: 'Recycling' },
+      { id:40,  name: 'Avoid wish‑cycling (check labels)', cat: 'Recycling' },
+
+      // Sustainable Transport (10)
+      { id:41,  name: 'Walk for short trips', cat: 'Sustainable Transport' },
+      { id:42,  name: 'Cycle to work', cat: 'Sustainable Transport' },
+      { id:43,  name: 'Use public transit', cat: 'Sustainable Transport' },
+      { id:44,  name: 'Carpool with colleagues', cat: 'Sustainable Transport' },
+      { id:45,  name: 'Plan errands in one trip', cat: 'Sustainable Transport' },
+      { id:46,  name: 'Maintain correct tire pressure', cat: 'Sustainable Transport' },
+      { id:47,  name: 'Avoid idling—engine off', cat: 'Sustainable Transport' },
+      { id:48,  name: 'Remote meetings to cut travel', cat: 'Sustainable Transport' },
+      { id:49,  name: 'Choose train over short flights', cat: 'Sustainable Transport' },
+      { id:50,  name: 'Drive smooth, save fuel', cat: 'Sustainable Transport' },
+
+      // Green Habits (10)
+      { id:51,  name: 'Use reusable water bottle', cat: 'Green Habits' },
+      { id:52,  name: 'Carry a cloth shopping bag', cat: 'Green Habits' },
+      { id:53,  name: 'Plant a native tree', cat: 'Green Habits' },
+      { id:54,  name: 'Support local produce', cat: 'Green Habits' },
+      { id:55,  name: 'Choose eco‑labels and certifications', cat: 'Green Habits' },
+      { id:56,  name: 'Reduce meat for lower footprint', cat: 'Green Habits' },
+      { id:57,  name: 'Say no to junk mail', cat: 'Green Habits' },
+      { id:58,  name: 'Educate a friend about recycling', cat: 'Green Habits' },
+      { id:59,  name: 'Set goals & track your footprint', cat: 'Green Habits' },
+      { id:60,  name: 'Join a neighborhood clean‑up', cat: 'Green Habits' },
+    ];
+
+    // ===== STATE =====
+    const $ = (sel) => document.querySelector(sel);
+    const lobby = $('#screen-lobby');
+    const game = $('#screen-game');
+    const leader = $('#screen-leader');
+
+    const hudPlayer = $('#hud-player');
+    const hudTimer  = $('#hud-timer');
+    const hudScore  = $('#hud-score');
+
+    const itemCard  = $('#item-card');
+    const itemTitle = $('#item-title');
+    const itemSub   = $('#item-sub');
+    const flashMsg  = $('#flash');
+
+    const binsWrap = $('#bins');
+
+    let players = []; // { name, score }
+    let current = { idx: -1, score: 0, timeLeft: 60 };
+    let timerId = null;
+
+    let pool = []; // shuffled items per player
+    let currentItem = null; // {id, name, cat}
+
+    // ===== HELPERS =====
+    function shuffle(array) {
+      const a = [...array];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function setScreen(which) {
+      [lobby, game, leader].forEach(s => s.classList.remove('active'));
+      which.classList.add('active');
+    }
+
+    function renderPlayers() {
+      const list = $('#players');
+      list.innerHTML = '';
+      players.forEach((p, i) => {
+        const div = document.createElement('div');
+        div.className = 'p';
+        div.innerHTML = `<div><strong>${i+1}. ${escapeHtml(p.name)}</strong> <span class="tag">score: ${p.score}</span></div>
+                         <button class="btn ghost" data-del="${i}">✖</button>`;
+        list.appendChild(div);
+      });
+      list.querySelectorAll('button[data-del]').forEach(btn => btn.addEventListener('click', (e) => {
+        const i = parseInt(e.currentTarget.getAttribute('data-del'));
+        players.splice(i,1);
+        renderPlayers();
+      }));
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>'"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','\'':'&#39;','"':'&quot;'}[c]));
+    }
+
+    function makeBins() {
+      binsWrap.innerHTML = '';
+      CATEGORIES.forEach((cat, idx) => {
+        const div = document.createElement('div');
+        div.className = 'bin';
+        div.dataset.cat = cat;
+        div.tabIndex = 0;
+        div.innerHTML = `<div>${idx+1}. ${cat}</div>`;
+        // Drag handlers
+        div.addEventListener('dragover', (e) => { e.preventDefault(); div.classList.add('accept'); });
+        div.addEventListener('dragleave', () => div.classList.remove('accept'));
+        div.addEventListener('drop', (e) => {
+          e.preventDefault();
+          div.classList.remove('accept');
+          if (!currentItem) return;
+          handleToss(cat);
+        });
+        binsWrap.appendChild(div);
+      });
+    }
+
+    function nextItem() {
+      if (pool.length === 0) {
+        pool = shuffle(ITEMS);
+      }
+      currentItem = pool.pop();
+      itemTitle.textContent = currentItem.name;
+      itemSub.textContent = 'Drag into the correct bin below';
+      itemCard.setAttribute('aria-label', currentItem.name);
+    }
+
+    function updateHud() {
+      hudPlayer.textContent = `Player: ${players[current.idx]?.name ?? '–'}`;
+      hudScore.textContent = `Score: ${current.score}`;
+      hudTimer.textContent = `⏳ ${current.timeLeft}s`;
+      if (current.timeLeft <= 10) hudTimer.style.color = 'var(--warn)'; else hudTimer.style.color = '';
+    }
+
+    function startTurn() {
+      current.score = 0;
+      current.timeLeft = 60;
+      pool = shuffle(ITEMS);
+      nextItem();
+      setScreen(game);
+      updateHud();
+      startTimer();
+      flash('');
+    }
+
+    function endTurn() {
+      stopTimer();
+      players[current.idx].score = Math.max(players[current.idx].score ?? 0, current.score);
+      // Move to next player or leaderboard
+      if (current.idx < players.length - 1) {
+        current.idx++;
+        // Small interstitial
+        setTimeout(() => startTurn(), 400);
+      } else {
+        showLeaderboard();
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      timerId = setInterval(() => {
+        current.timeLeft--;
+        updateHud();
+        if (current.timeLeft <= 0) {
+          endTurn();
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerId) clearInterval(timerId);
+      timerId = null;
+    }
+
+    function flash(text, ok=true) {
+      flashMsg.textContent = text;
+      flashMsg.className = 'flash ' + (text ? (ok ? 'ok' : 'no') : '');
+      if (text) setTimeout(() => { flashMsg.textContent = ''; flashMsg.className = 'flash'; }, 900);
+    }
+
+    function handleToss(targetCat) {
+      const correct = currentItem && currentItem.cat === targetCat;
+      if (correct) {
+        current.score++;
+        updateHud();
+        flash('✅ Correct!', true);
+      } else {
+        flash(`❌ Not quite. Correct: ${currentItem.cat}`, false);
+      }
+      nextItem();
+    }
+
+    // Keyboard shortcuts 1..6
+    document.addEventListener('keydown', (e) => {
+      if (!game.classList.contains('active')) return;
+      const n = parseInt(e.key, 10);
+      if (!isNaN(n) && n >= 1 && n <= CATEGORIES.length) {
+        const cat = CATEGORIES[n-1];
+        handleToss(cat);
+      }
+    });
+
+    // Dragging visual cues
+    itemCard.addEventListener('dragstart', () => itemCard.classList.add('dragging'));
+    itemCard.addEventListener('dragend', () => itemCard.classList.remove('dragging'));
+
+    // Buttons
+    $('#btn-skip').addEventListener('click', () => nextItem());
+    $('#btn-hint').addEventListener('click', () => flash(`Hint: ${currentItem.cat}`, true));
+
+    // Lobby handlers
+    $('#form-add').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = $('#player-name').value.trim();
+      if (!name) return;
+      players.push({ name, score: 0 });
+      $('#player-name').value = '';
+      renderPlayers();
+    });
+
+    $('#btn-start').addEventListener('click', () => {
+      if (players.length === 0) {
+        // Add a quick placeholder if none
+        players.push({ name: 'Player 1', score: 0 });
+      }
+      current.idx = 0;
+      makeBins();
+      startTurn();
+    });
+
+    $('#btn-solo').addEventListener('click', () => {
+      players = [{ name: 'Solo', score: 0 }];
+      current.idx = 0;
+      makeBins();
+      startTurn();
+    });
+
+    $('#btn-reset').addEventListener('click', () => {
+      stopTimer();
+      players = [];
+      current = { idx: -1, score: 0, timeLeft: 60 };
+      renderPlayers();
+      setScreen(lobby);
+    });
+
+    function showLeaderboard() {
+      setScreen(leader);
+      const board = $('#board');
+      const sorted = [...players].sort((a,b) => b.score - a.score);
+      board.innerHTML = '';
+      sorted.forEach((p, i) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = `<div class="rank">#${i+1}</div>
+                         <div><strong>${escapeHtml(p.name)}</strong></div>
+                         <div class="s">${p.score}</div>`;
+        board.appendChild(row);
+      });
+    }
+
+    $('#btn-again').addEventListener('click', () => {
+      // Replay with the same players
+      current.idx = 0;
+      players.forEach(p => p.score = 0);
+      makeBins();
+      startTurn();
+    });
+
+    $('#btn-back-lobby').addEventListener('click', () => {
+      setScreen(lobby);
+    });
+
+    $('#btn-export').addEventListener('click', () => {
+      const rows = [['Rank','Player','Score']];
+      const sorted = [...players].sort((a,b) => b.score - a.score);
+      sorted.forEach((p, i) => rows.push([String(i+1), p.name, String(p.score)]));
+      const csv = rows.map(r => r.map(v => '"' + v.replaceAll('"','""') + '"').join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'green-basket-toss-leaderboard.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    // Init
+    renderPlayers();
+    makeBins();
+  </script>
+</body>
+</html>
